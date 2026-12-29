@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking pacing {{ season }} · demo</title>
+<meta name="description" content="Demo of a weekly booking dashboard that builds itself. All data is fictional.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap">
+<style>
+:root{--ink:#111318;--muted:#5e626c;--line:#e2e2df;--soft:#f5f5f3;--accent:#7047ff;--tint:#b9a6ff;--last:#777b85}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 Archivo,system-ui,sans-serif;color:var(--ink);background:#fff}
+.demo{background:var(--ink);color:#fff;padding:10px 24px;font-size:14px;text-align:center}
+main{max-width:1040px;margin:auto;padding:40px 24px 56px}
+h1,h2,.big{font-stretch:125%;font-weight:600;letter-spacing:-.02em;line-height:1.08}
+h1{font-size:clamp(30px,5vw,50px);max-width:18ch;text-wrap:balance}
+h2{font-size:20px;margin-bottom:4px}
+.meta,.note,.key{color:var(--muted);font-size:14px}
+.meta{margin-top:14px}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;border-bottom:1px solid var(--line);margin:36px 0 32px}
+nav button{font:inherit;font-weight:500;background:none;border:0;border-bottom:3px solid transparent;padding:10px 0;color:var(--muted);cursor:pointer}
+nav button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+button:focus-visible,svg:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.lead{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:end}
+.big{font-size:clamp(56px,10vw,104px);letter-spacing:-.04em}
+dl{display:grid;grid-template-columns:1fr auto;font-size:15px}
+dt,dd{padding:8px 0;border-top:1px solid var(--line)}dt{color:var(--muted)}dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+section{margin-top:52px}.chart+.scroll{margin-top:20px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 12px}
+.key i{display:inline-block;width:14px;height:10px;margin-right:6px}
+.key i.dash{height:0;border-top:2px dashed var(--last);vertical-align:4px}
+.chart{position:relative}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:12px Archivo,system-ui,sans-serif;fill:var(--muted)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;line-height:1.45;padding:8px 10px;white-space:pre;transform:translateX(-50%)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 0 9px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:14px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+.missing{background:var(--soft);padding:32px}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+a{color:var(--accent)}
+@media(max-width:680px){.lead{grid-template-columns:1fr}main{padding-top:28px}}
+</style>
+</head>
+<body>
+<p class="demo">Demo with fictional data. No real property, guest or booking appears here.</p>
+<main>
+  <h1>Are we selling faster than last season?</h1>
+  <p class="meta">Season {{ season }} · updated {{ updated }}</p>
+  <nav aria-label="Property" id="tabs"></nav>
+  <div id="view"></div>
+  <footer>Rebuilt every Tuesday by GitHub Actions. <a href="https://github.com/iachettiluca-sys/lodge-pacing-demo">See how it works</a> · Design and development: <a href="https://kalustudio.net/en">kalu.</a></footer>
+</main>
+<script id="data" type="application/json">{{ payload | safe }}</script>
+<script>
+const P=JSON.parse(document.getElementById('data').textContent),S='{{ season }}',LS='{{ last_season }}';
+const n=x=>x.toLocaleString('en-US'),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const signed=x=>(x>0?'+':x<0?'−':'')+n(Math.abs(x));
+const view=document.getElementById('view'),tabs=document.getElementById('tabs');
+const top_=m=>{const p=10**Math.floor(Math.log10(m||1));return [1,1.2,1.6,2,3,4,6,8,10].map(k=>k*p).find(v=>v>=m)};
+const small=innerWidth<680,W=small?460:960,H=small?260:300,L=44,R=12,B=26,T=26;
+const grid=(max,y)=>[0,.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="#e2e2df"/><text x="${L-8}" y="${y(max*f)+4}" text-anchor="end">${n(Math.round(max*f))}</text>`).join('');
+
+function pacing(d){
+  const a=d.pacing,b=d.pacing_last,max=top_(Math.max(...a,...b)),x=i=>L+(W-L-R)*i/(b.length-1),y=v=>H-B-(H-B-T)*v/max;
+  const path=s=>s.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  const e=a.length-1,ticks=(small?[0,22,44,66]:[0,11,22,33,44,55,66]).filter(i=>i<b.length);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Cumulative confirmed bed nights: ${n(d.nights)} now, ${n(d.last_same_week)} at the same point last season">${grid(max,y)}
+  ${ticks.map(i=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${i===44?'Season opens':'Week '+i}</text>`).join('')}
+  <path d="${path(b)}" fill="none" stroke="#777b85" stroke-width="2" stroke-dasharray="5 4"/><path d="${path(a)}" fill="none" stroke="#7047ff" stroke-width="2.5"/>
+  <circle cx="${x(e)}" cy="${y(a[e])}" r="5" fill="#7047ff" stroke="#fff" stroke-width="2"/><line class="cur" y1="${T}" y2="${H-B}" stroke="#111318" visibility="hidden"/></svg>`;
+}
+function months(d){
+  const max=top_(Math.max(...d.months.map(m=>Math.max(m.confirmed+m.tentative,m.last)))),y=v=>H-B-(H-B-T)*v/max,s=(W-L-R)/6,w=Math.min(56,s*.5);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bed nights by month, also in the table below">${grid(max,y)}${d.months.map((m,i)=>{
+    const c=L+s*(i+.5),t=m.confirmed+m.tentative;
+    return `<g data-i="${i}"><rect x="${c-s/2}" y="${T}" width="${s}" height="${H-B-T}" fill="transparent"/>
+    <rect x="${c-w/2}" y="${y(m.confirmed)}" width="${w}" height="${H-B-y(m.confirmed)}" fill="#7047ff"/>
+    ${m.tentative?`<rect x="${c-w/2}" y="${y(t)}" width="${w}" height="${Math.max(1,y(m.confirmed)-y(t)-2)}" fill="#b9a6ff"/>`:''}
+    <line x1="${c-w/2-9}" x2="${c+w/2+9}" y1="${y(m.last)}" y2="${y(m.last)}" stroke="#111318" stroke-width="2"/>
+    <text x="${c}" y="${H-6}" text-anchor="middle">${m.label}</text></g>`}).join('')}</svg>`;
+}
+function tip(box,pct,text){let t=box.querySelector('.tip');if(!t){t=document.createElement('div');t.className='tip';box.append(t)}
+  t.hidden=false;t.textContent=text;const half=t.offsetWidth/2,w=box.clientWidth;t.style.left=Math.min(w-half,Math.max(half,w*pct))+'px'}
+const hide=box=>{const t=box.querySelector('.tip');if(t)t.hidden=true};
+
+function show(key){
+  const p=P.find(x=>x.key===key),d=p.data;
+  tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===key));
+  if(!d){view.innerHTML=`<div class="missing"><h2>${esc(p.name)} could not be updated</h2><p>Its source failed this week, so the numbers were left out. The team gets an alert, and the other properties are up to date.</p></div>`;return}
+  const gap=d.nights-d.last_same_week,pct=d.last_same_week?Math.round(gap/d.last_same_week*100):0;
+  view.innerHTML=`<div class="lead"><div><p class="big">${signed(pct)}%</p><p>${n(d.nights)} confirmed bed nights, against ${n(d.last_same_week)} at this point last season.</p></div>
+  <dl><dt>Confirmed revenue</dt><dd>$${n(d.revenue)}</dd><dt>Average per bed night</dt><dd>$${n(d.rate)}</dd><dt>Confirmed guests</dt><dd>${n(d.guests)}</dd><dt>Tentative bed nights</dt><dd>${n(d.tentative)}</dd><dt>Final total in ${LS}</dt><dd>${n(d.last_total)}</dd></dl></div>
+  <section><h2>Pace, week by week</h2><p class="note">Confirmed bed nights accumulated since bookings opened</p><p class="key"><span><i style="background:var(--accent)"></i>${S}</span><span><i class="dash"></i>${LS}</span></p><div class="chart" id="pace">${pacing(d)}</div></section>
+  <section><h2>Which months still need work</h2><p class="note">Bed nights by check-in month</p><p class="key"><span><i style="background:var(--accent)"></i>Confirmed</span><span><i style="background:var(--tint)"></i>Tentative</span><span><i style="height:2px;background:var(--ink);vertical-align:4px"></i>${LS} final</span></p><div class="chart" id="mon">${months(d)}</div>
+  <div class="scroll"><table><thead><tr><th>Month</th><th>Confirmed</th><th>Tentative</th><th>${LS} final</th><th>Still to go</th></tr></thead><tbody>${d.months.map(m=>`<tr><td>${m.label}</td><td>${n(m.confirmed)}</td><td>${n(m.tentative)}</td><td>${n(m.last)}</td><td>${n(Math.max(0,m.last-m.confirmed))}</td></tr>`).join('')}</tbody></table></div></section>
+  <section><h2>Where bookings come from</h2><div class="scroll"><table><thead><tr><th>Channel</th><th>Confirmed</th><th>Share</th><th>${LS} final</th></tr></thead><tbody>${d.channels.map(c=>`<tr><td>${esc(c.label)}</td><td>${n(c.nights)}</td><td>${d.nights?Math.round(c.nights/d.nights*100):0}%</td><td>${n(c.last)}</td></tr>`).join('')}</tbody></table></div></section>`;
+
+  const box=document.getElementById('pace'),svg=box.querySelector('svg'),cur=svg.querySelector('.cur'),last=d.pacing_last.length-1;let at=d.pacing.length-1;
+  const point=i=>{at=Math.max(0,Math.min(last,i));const x=L+(W-L-R)*at/last;cur.setAttribute('x1',x);cur.setAttribute('x2',x);cur.setAttribute('visibility','visible');
+    tip(box,x/W,`Week ${at}\n${at<d.pacing.length?S+': '+n(d.pacing[at])+'\n':''}${LS}: ${n(d.pacing_last[at])}`)};
+  const off=()=>{cur.setAttribute('visibility','hidden');hide(box)};
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect();point(Math.round(((e.clientX-r.left)/r.width*W-L)/(W-L-R)*last))};
+  svg.onpointerleave=svg.onblur=off;svg.onfocus=()=>point(at);
+  svg.onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();point(at+k)}};
+  const mb=document.getElementById('mon');
+  mb.querySelectorAll('g').forEach(g=>{const i=+g.dataset.i,m=d.months[i];g.onpointerenter=()=>tip(mb,(L+(W-L-R)*(i+.5)/6)/W,`${m.label}\nConfirmed: ${n(m.confirmed)}\nTentative: ${n(m.tentative)}\n${LS}: ${n(m.last)}`)});
+  mb.onpointerleave=()=>hide(mb);
+}
+tabs.innerHTML=P.map(p=>`<button data-key="${esc(p.key)}">${esc(p.name)}</button>`).join('');
+tabs.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.key)};
+show(P[0].key);
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Every property, channel and number in this repo is fictional.
+properties:
+  - {key: north,  name: Northwind Lodge, region: Lake district, nights: 1100, rate: 540, format: semicolon}
+  - {key: cedar,  name: Cedar Creek,     region: River valley,  nights: 620,  rate: 430, format: comma}
+  - {key: summit, name: Summit House,    region: High plateau,  nights: 380,  rate: 690, format: comma}
+channels: [Direct, Tour operators, Travel agencies]
